@@ -150,6 +150,7 @@ def write_pov_scene(pov_path: str, geom: dict, cx: float, cy: float,
     header = f"""#version 3.7;
 global_settings {{
   assumed_gamma 1.0
+  max_trace_level 32
   ambient_light srgb <1.0, 1.0, 1.0>
 }}
 
@@ -168,9 +169,7 @@ camera {{
 light_source {{
   <{cx - 12.0:.3f}, {cy + 15.0:.3f}, {-cam_dist - 4.0:.3f}>
   color rgb <0.82, 0.82, 0.82>
-  area_light <5, 0, 0>, <0, 5, 0>, 5, 5
-  adaptive 1
-  jitter
+  shadowless
 }}
 light_source {{
   <{cx + 16.0:.3f}, {cy + 5.0:.3f}, {-cam_dist + 4.0:.3f}>
@@ -234,7 +233,7 @@ light_source {{
 
 // 3D Dashed H-Bonds
 #declare T_HB_PROBE   = texture {{ pigment {{ {hex_to_srgb("#D55E00")} }} finish {{ F_HB }} }}
-#declare T_HB_PARTNER = texture {{ pigment {{ {hex_to_srgb("#0072B2")} }} finish {{ F_HB }} }}
+#declare T_HB_PARTNER = texture {{ pigment {{ {hex_to_srgb("#8E2C5E")} }} finish {{ F_HB }} }}
 #declare T_HB_ACC     = texture {{ pigment {{ {hex_to_srgb("#2F3640")} }} finish {{ F_HB }} }}
 
 // Spectator waters (non-H-bonded in 1+6 shell): faded semi-transparent cool grey (alpha ~0.25)
@@ -265,7 +264,7 @@ light_source {{
             objs.append(f"cylinder {{ {pov_vec(o_p)}, {pov_vec(h2_p)}, 0.080 texture {{ T_COV_NBR }} }}")
         else:
             objs.append(
-                f"union {{\n"
+                f"merge {{\n"
                 f"  sphere {{ {pov_vec(o_p)}, 0.29 texture {{ T_SPEC_O }} }}\n"
                 f"  sphere {{ {pov_vec(h1_p)}, 0.17 texture {{ T_SPEC_H }} }}\n"
                 f"  sphere {{ {pov_vec(h2_p)}, 0.17 texture {{ T_SPEC_H }} }}\n"
