@@ -27,6 +27,19 @@ import torch.nn as nn
 from .molecular import K_MOL, make_helmert
 
 
+def select_torch_device() -> torch.device:
+    """Device for the conditional flows: $WSB_DEVICE if set (e.g. "cuda", "cuda:1", "mps", "cpu"),
+    otherwise CUDA, then Apple-silicon MPS, then CPU."""
+    requested = os.environ.get("WSB_DEVICE", "").strip()
+    if requested:
+        return torch.device(requested)
+    if torch.cuda.is_available():
+        return torch.device("cuda")
+    if getattr(torch.backends, "mps", None) is not None and torch.backends.mps.is_available():
+        return torch.device("mps")
+    return torch.device("cpu")
+
+
 # ---------------------------------------------------------------------------
 # Orthonormal ILR (Isometric Log-Ratio) & Legacy ALR Helpers
 # ---------------------------------------------------------------------------
@@ -811,7 +824,7 @@ class ConditionalFlowPosterior:
         self.z_dim = self.K - 1
         self.H = make_helmert(self.K)
         self.spec_dim = B_train.shape[0]
-        self.device = torch.device("mps" if torch.backends.mps.is_available() else "cpu")
+        self.device = select_torch_device()
 
         if Sigma is None:
             self.Sigma = (self.sigma ** 2) * np.eye(self.spec_dim, dtype=np.float64)
@@ -972,7 +985,7 @@ class DeepEnsemblePosterior:
         self.z_dim = self.K - 1
         self.H = make_helmert(self.K)
         self.spec_dim = B_train.shape[0]
-        self.device = torch.device("mps" if torch.backends.mps.is_available() else "cpu")
+        self.device = select_torch_device()
 
         if Sigma is None:
             self.Sigma = (self.sigma ** 2) * np.eye(self.spec_dim, dtype=np.float64)

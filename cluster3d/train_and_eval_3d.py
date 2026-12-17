@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """
-02_train_and_eval.py:
+train_and_eval_3d.py:
 Train the SO(3)-equivariant 21-atom PaiNN Conditional Flow Matching model
-p_theta(X_loc | E_loc) on Apple M4 MPS and run full quantitative verification:
+p_theta(X_loc | E_loc) on CUDA, Apple-silicon MPS or CPU (in that order; override with the
+WSB_DEVICE environment variable, e.g. WSB_DEVICE=cpu) and run full quantitative verification:
   - Metric 1: Condition fidelity (R^2, Pearson r, MAE, RMSE on >=2,500 held-out test clusters)
   - Metric 2: Explicit SO(3) equivariance audit over 32 random Haar 3D rotations
               (single-step velocity + full 64-step Heun ODE + rigid SPC/E projection)
@@ -12,7 +13,8 @@ p_theta(X_loc | E_loc) on Apple M4 MPS and run full quantitative verification:
               r_OO spread, partner-OH donation fraction, and K=7 motif distribution p(motif | E_loc).
   - Showcase: Select 3 structurally distinct generated 7-water clusters sharing nearly identical E_loc.
 
-Saves:
+Saves to cluster3d/rerun_outputs/ (the shipped copies next to this script are not modified;
+redraw the figure from them with `python3 cluster3d/make_fig_3d.py cluster3d/rerun_outputs`):
   - model_ema.pt
   - eval_samples.npz
   - metrics_3d.json
@@ -37,6 +39,19 @@ from cluster_physics import (
 from equivariant_flow import EquivariantClusterFlow
 
 CLUSTER_DIR = os.path.dirname(os.path.abspath(__file__))
+OUT_DIR = os.path.join(CLUSTER_DIR, "rerun_outputs")
+
+
+def select_torch_device() -> torch.device:
+    """$WSB_DEVICE if set (e.g. "cuda", "cuda:1", "mps", "cpu"), otherwise CUDA, then Apple-silicon MPS, then CPU."""
+    requested = os.environ.get("WSB_DEVICE", "").strip()
+    if requested:
+        return torch.device(requested)
+    if torch.cuda.is_available():
+        return torch.device("cuda")
+    if getattr(torch.backends, "mps", None) is not None and torch.backends.mps.is_available():
+        return torch.device("mps")
+    return torch.device("cpu")
 
 
 def set_seed(seed: int = 2026):
@@ -202,14 +217,15 @@ def compare_distributions(gen_arr: np.ndarray, md_arr: np.ndarray) -> dict:
 def main():
     t_start = time.time()
     set_seed(2026)
+    os.makedirs(OUT_DIR, exist_ok=True)
 
-    device = torch.device("mps" if torch.backends.mps.is_available() else "cpu")
+    device = select_torch_device()
     print(f"[1/5] Loading extracted 7-water cluster dataset on device={device}...")
     data = np.load(os.path.join(CLUSTER_DIR, "clusters_dataset.npz"))
     with open(os.path.join(CLUSTER_DIR, "extract_audit.json")) as f:
         ext_audit = json.load(f)
 
-    # Training tensors (kept in RAM as float32, moved to MPS per batch)
+    # Training tensors (kept in RAM as float32, moved to the device per batch)
     tr_up = torch.from_numpy(data["train_u_probe"])
     tr_uq = torch.from_numpy(data["train_u_partner"])
     tr_O = torch.from_numpy(data["train_O_nbr"])
@@ -408,7 +424,7 @@ def main():
         "config": CFG,
         "E_mean": E_mean,
         "E_std_scale": E_std_scale,
-    }, os.path.join(CLUSTER_DIR, "model_ema.pt"))
+    }, os.path.join(OUT_DIR, "model_ema.pt"))
 
     print(f"\n[3/5] Running Metric 1 (Condition Fidelity), Metric 2 (SO(3) Equivariance), Metric 3 (Physical Validity)...")
     # Metric 2: Explicit SO(3) equivariance audit
@@ -675,7 +691,7 @@ def main():
 
     # Save eval_samples.npz for Figure C rendering
     np.savez_compressed(
-        os.path.join(CLUSTER_DIR, "eval_samples.npz"),
+        os.path.join(OUT_DIR, "eval_samples.npz"),
         eval_E_target=eval_E_tgt.astype(np.float32),
         eval_E_gen=primary_obs["E_loc"].astype(np.float32),
         eval_min_r_OO_gen=primary_obs["min_r_OO"].astype(np.float32),
@@ -718,10 +734,10 @@ def main():
         "train_history_summary": [r for r in train_history if "val_r2" in r],
     }
 
-    with open(os.path.join(CLUSTER_DIR, "metrics_3d.json"), "w") as f:
+    with open(os.path.join(OUT_DIR, "metrics_3d.json"), "w") as f:
         json.dump(metrics_3d, f, indent=2)
 
-    print(f"\nALL DONE in {time.time()-t_start:.1f}s! Metrics saved to {CLUSTER_DIR}/metrics_3d.json")
+    print(f"\nALL DONE in {time.time()-t_start:.1f}s! Metrics saved to {os.path.relpath(OUT_DIR)}/metrics_3d.json")
 
 
 if __name__ == "__main__":

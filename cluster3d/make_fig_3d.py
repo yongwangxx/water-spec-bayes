@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
 """
-03_make_figC.py (v5 — Nature/Science Production Layout on Fixed 7.01 x 4.78 in Canvas):
+make_fig_3d.py (v5 — Nature/Science Production Layout on Fixed 7.01 x 4.78 in Canvas):
+Usage: python3 cluster3d/make_fig_3d.py [CACHE_DIR]
+  Reads metrics_3d.json and eval_samples.npz from CACHE_DIR (default: the shipped files next to this
+  script; pass cluster3d/rerun_outputs after re-training) and writes the figure into CACHE_DIR.
+  The rendered shell images always come from the shipped pov_shells/.
 - Exact fixed physical-inch `ax_in` placement (`savefig(..., bbox_inches=None)`).
 - Compact single-row top frequency ticks on (a) so `(a)`, `(b)`, `(c)` headers sit tightly
   anchored at `top spine + 11 pt` with zero floating void!
@@ -10,6 +14,7 @@
 """
 import json
 import os
+import sys
 import warnings
 import numpy as np
 warnings.filterwarnings("ignore", category=RuntimeWarning)
@@ -137,10 +142,10 @@ def _draw_pov_shell(ax, shell_name: str, pov_meta: dict, meta: dict, sub_tag: st
             transform=ax.transAxes, ha="center", va="bottom", fontsize=6.3, color=C_BLK, zorder=10)
 
 
-def make_figC():
-    with open(os.path.join(CLUSTER_DIR, "metrics_3d.json")) as f:
+def make_figC(cache_dir: str = CLUSTER_DIR):
+    with open(os.path.join(cache_dir, "metrics_3d.json")) as f:
         M = json.load(f)
-    D = np.load(os.path.join(CLUSTER_DIR, "eval_samples.npz"))
+    D = np.load(os.path.join(cache_dir, "eval_samples.npz"))
 
     W, H = 7.01, 4.78
     fig = plt.figure(figsize=(W, H), facecolor="white")
@@ -302,11 +307,11 @@ def make_figC():
         ncol=8, frameon=False, fontsize=5.8, handlelength=1.35, columnspacing=1.18, handletextpad=0.52
     )
 
-    fig.savefig(os.path.join(CLUSTER_DIR, "figC_3d_equivariant.png"), dpi=300, facecolor="white", bbox_inches=None)
-    fig.savefig(os.path.join(CLUSTER_DIR, "figC_3d_equivariant.pdf"), facecolor="white", bbox_inches=None)
+    fig.savefig(os.path.join(cache_dir, "figC_3d_equivariant.png"), dpi=300, facecolor="white", bbox_inches=None)
+    fig.savefig(os.path.join(cache_dir, "figC_3d_equivariant.pdf"), facecolor="white", bbox_inches=None)
     plt.close(fig)
-    print("Saved fixed-canvas Fig. 4 (`figC_3d_equivariant.{png,pdf}`)")
+    print(f"Saved fixed-canvas Fig. 4 (`figC_3d_equivariant.{{png,pdf}}`) in {os.path.relpath(cache_dir)}")
 
 
 if __name__ == "__main__":
-    make_figC()
+    make_figC(os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else CLUSTER_DIR)

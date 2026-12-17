@@ -19,6 +19,8 @@ This repository provides reproducible synthetic closed-loop benchmarks across tw
 
 Requirements: Python 3.10+, `numpy`, `scipy`, `scikit-learn`, `torch`, `matplotlib`.
 
+The conditional flows run on CUDA if available, otherwise on Apple-silicon MPS, otherwise on CPU. Set `WSB_DEVICE` (for example `cpu`, `cuda`, `cuda:1` or `mps`) to choose the device yourself.
+
 ```bash
 # 1. Regenerate Layer-1 identifiability, calibration, shift & EIG figures from converged M9 cache:
 python3 benchmark/make_figures.py
@@ -36,6 +38,11 @@ python3 benchmark/run_m9_benchmark.py
 
 # Optional, after steps 3-4: redraw the Layer-1 figures from the re-run outputs (saved in benchmark/rerun_outputs/):
 python3 benchmark/make_figures.py benchmark/rerun_outputs
+
+# 5. Optional: re-train and re-evaluate the Layer-2 3D flow (45 epochs; a GPU is recommended):
+#    writes cluster3d/rerun_outputs/{model_ema.pt,eval_samples.npz,metrics_3d.json}; the shipped files are not modified
+python3 cluster3d/train_and_eval_3d.py
+python3 cluster3d/make_fig_3d.py cluster3d/rerun_outputs
 ```
 
 ## Key Benchmark Summary (9-Sub-Motif Basis `M_9`)
