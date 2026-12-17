@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """
 Build complete, 100%-converged (max_split_rhat <= 1.01) M_9 (9-sub-motif) benchmark cache
-(`m9_metrics.json` + `m9_plot_cache.npz`) including:
+(`rerun_outputs/metrics.json` + `rerun_outputs/plot_cache.npz`; the shipped caches next to this script are
+not modified; redraw the figures with `python3 benchmark/make_figures.py benchmark/rerun_outputs`) including:
   - Test A (matched M_9 basis, R & R+IR, converged MCMC + Conditional Flow + baselines)
   - Test B (200 held-out disjoint 25k-OH ensembles, Naive vs +Sigma_delta^(M9), converged MCMC + Flow + baselines)
   - 4-fold contiguous block CV on M_9
   - Test C (100 under-coordinated shift + nuisance cases on bulk-trained M_9: pure, no-O_phi, +O_phi, +O_phi+Sigma_delta)
   - Visible-mode M1-4 control, M_9 near-degenerate pairs (both bare dchi2=1.0 and +Sigma_delta 8.8%-swing), & 4k/12k showcase
+  - Water A / Water B physical-plane posterior draws and Test B coverage bootstrap CIs used by Figs. 2-3
   - Audited Complementary-Observable Weak-2D EIG & 40-replicate held-out disjoint recovery posteriors!
 """
 import json
@@ -19,7 +21,7 @@ from sklearn.covariance import LedoitWolf
 
 warnings.filterwarnings("ignore", category=RuntimeWarning)
 BENCH_DIR = os.path.dirname(os.path.abspath(__file__))
-OUT_DIR = os.path.dirname(os.path.abspath(__file__))
+OUT_DIR = os.path.join(BENCH_DIR, "rerun_outputs")
 sys.path.insert(0, BENCH_DIR)
 
 import b0_core.forward_operator as bf
@@ -160,9 +162,10 @@ def run_mcmc_converged(name, S_o, B_m, alpha, Sig_m, seed, strict=True):
 
 def main():
     t0 = time.time()
+    os.makedirs(OUT_DIR, exist_ok=True)
     rng = np.random.default_rng(SEED)
     d = dict(np.load(os.path.join(BENCH_DIR, "oh_table.npz"), allow_pickle=True))
-    pc7 = dict(np.load(os.path.join(BENCH_DIR, "plot_cache.npz"), allow_pickle=True))
+    pc_shipped = dict(np.load(os.path.join(BENCH_DIR, "plot_cache.npz"), allow_pickle=True))
     frame_ids = d["frame_ids"]
     frame_conds = d["frame_conds"]
     frame_splits = d["frame_splits"]
@@ -348,8 +351,10 @@ def main():
     # Near-degenerate pairs on M9 & Showcase case
     print("[5/5] Building M9 near-degenerate pairs & showcase case...")
     deg_bare1 = bm.construct_molecular_near_degenerate_pair(B_R, B_I, p0, mol_nhb, SIGMA, max_delta_chi2=1.0, min_entry=0.002)
-    # Also evaluate the 8.8%-swing pair (from pc7["deg_pi1"], pc7["deg_pi2"]) on M9 under bare & +Sigma_delta!
-    pi_sw1, pi_sw2 = pc7["deg_pi1"], pc7["deg_pi2"]
+    # Also evaluate the 8.8%-swing pair (Water A 22.6% / Water B 31.4% single-donor) on M9 under bare & +Sigma_delta.
+    # It is read from the shipped cache (waterA_pi / waterB_pi); it was first found as the bare-noise
+    # dchi2 = 1 pair of the earlier 7-class basis. deg_bare1 above is M9's own bare-noise pair.
+    pi_sw1, pi_sw2 = pc_shipped["waterA_pi"], pc_shipped["waterB_pi"]
     dR_sw = B_R @ (pi_sw1 - pi_sw2)
     dJ_sw = B_J @ (pi_sw1 - pi_sw2)
     dchi2_sw_bare = float(np.sum(dR_sw ** 2) / SIGMA ** 2)
@@ -365,6 +370,34 @@ def main():
     sc_idx = int(np.argmin(np.where(ok, np.abs((m4_sR - m4_sJ) - max(med_red, 0.02)), 1e9)))
     sc_dR = cfm_cR.sample(SR_b_o[sc_idx:sc_idx+1], n_samples=4096, seed=SEED + 901)[0]
     sc_dJ = cfm_cJ.sample(SJ_b_o[sc_idx:sc_idx+1], n_samples=4096, seed=SEED + 902)[0]
+
+    # Figure inputs (Fig. 2a/2c, Fig. 3a): one held-out Water A observation with flow / MCMC / MaxEnt /
+    # prior draws, and 95% case-bootstrap CIs on the four Test B flow coverages (same seeds as the
+    # finalize step that produced the shipped caches).
+    f1_vec = np.array([0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 0.0])
+    pi_A, pi_B = pi_sw1, pi_sw2
+    rng_ab = np.random.default_rng(2028)
+    syn_A = bm.synthesize_disjoint_molecular_spectra(d, mol_data, test_mol, pi_A[None, :], basis_tr["scale_R"], basis_tr["scale_I"], SIGMA, N_MOL, rng=rng_ab)
+    SR_A_obs, SJ_A_obs = syn_A["S_Raman_obs"], np.hstack([syn_A["S_Raman_obs"], syn_A["S_IR_obs"]])
+    flow_ab_R = cfm_cR.sample(SR_A_obs, n_samples=4096, seed=991)[0]
+    flow_ab_J = cfm_cJ.sample(SJ_A_obs, n_samples=4096, seed=992)[0]
+    mcmc_ab_R, _ = bp.run_exact_mcmc(SR_A_obs, B_R, alpha, SIGMA, Sigma=Sig_cR, n_chains=12, n_burn=1200, n_steps=1600, thin=4, seed=993)
+    mcmc_ab_J, _ = bp.run_exact_mcmc(SJ_A_obs, B_J, alpha, SIGMA, Sigma=Sig_cJ, n_chains=12, n_burn=1200, n_steps=1600, thin=4, seed=994)
+    me_ab_J, _, _ = bp.run_fair_maxent(SJ_A_obs, B_J, p0, SIGMA, Sigma=Sig_cJ, n_laplace_samples=64, seed=995)
+    prior_ab = rng_ab.dirichlet(alpha, size=6000)
+
+    def case_cov90_ci(samples):
+        q05 = np.percentile(samples, 5, axis=1)
+        q95 = np.percentile(samples, 95, axis=1)
+        per_case = ((pi_b0b >= q05) & (pi_b0b <= q95)).mean(axis=1)
+        rb = np.random.default_rng(12345)
+        boots = np.array([per_case[rb.integers(0, N_TEST, size=N_TEST)].mean() for _ in range(5000)])
+        return [float(per_case.mean() * 100), float(np.percentile(boots, 2.5) * 100), float(np.percentile(boots, 97.5) * 100)]
+
+    fig3a_cov_boot95 = {
+        "naive_R": case_cov90_ci(b0b_nR_s["diff"]), "naive_J": case_cov90_ci(b0b_nJ_s["diff"]),
+        "cal_R": case_cov90_ci(b0b_cR_s["diff"]), "cal_J": case_cov90_ci(b0b_cJ_s["diff"]),
+    }
 
     max_rhat_main = max(
         b0a_R_m["mcmc_diag"]["max_split_rhat"], b0a_J_m["mcmc_diag"]["max_split_rhat"],
@@ -398,12 +431,13 @@ def main():
         "deg_pair_88pct_swing": {"bare_dchi2_R": dchi2_sw_bare, "cal_dchi2_R": dchi2_sw_calR, "cal_dchi2_J": dchi2_sw_calJ},
         "showcase_idx": sc_idx,
         "runtime_sec": float(time.time() - t0),
+        "fig3a_cov_boot95": fig3a_cov_boot95,
     }
-    with open(os.path.join(OUT_DIR, "m9_metrics.json"), "w") as f:
+    with open(os.path.join(OUT_DIR, "metrics.json"), "w") as f:
         json.dump(summary_m9, f, indent=2)
 
     np.savez_compressed(
-        os.path.join(OUT_DIR, "m9_plot_cache.npz"),
+        os.path.join(OUT_DIR, "plot_cache.npz"),
         grid=grid, p0=p0, proj_W_R=svd_R["proj_W"],
         snr_R_fix=np.array(svd_r6["fixed_scale_raman"]["snr"]),
         snr_J_fix=np.array(svd_r6["fixed_scale_joint"]["snr"]),
@@ -431,8 +465,15 @@ def main():
         dcrps_pi_b0a=b0a_J_m["diff_cal"]["pi_crps_per_case"] - b0a_R_m["diff_cal"]["pi_crps_per_case"],
         dcrps_pi_naive=b0b_nJ_m["diff_cal"]["pi_crps_per_case"] - b0b_nR_m["diff_cal"]["pi_crps_per_case"],
         dcrps_pi_cal=b0b_cJ_m["diff_cal"]["pi_crps_per_case"] - b0b_cR_m["diff_cal"]["pi_crps_per_case"],
+        mol_nhb=mol_nhb, f1_vec=f1_vec,
+        waterA_pi=pi_A, waterB_pi=pi_B,
+        waterA_SR=B_R @ pi_A, waterB_SR=B_R @ pi_B,
+        waterA_SI=B_I @ pi_A, waterB_SI=B_I @ pi_B,
+        Sig_cR=Sig_cR, Sig_cJ=Sig_cJ,
+        ab_prior=prior_ab, ab_flow_R=flow_ab_R, ab_flow_J=flow_ab_J,
+        ab_mcmc_R=mcmc_ab_R[0], ab_mcmc_J=mcmc_ab_J[0], ab_maxent_J=me_ab_J[0],
     )
-    print(f"\n=== M9 COMPLETE CACHE READY in {time.time() - t0:.1f}s! maxRhat={max_rhat_main:.4f}, minESS={min_ess_main:.0f} ===")
+    print(f"\n=== M9 COMPLETE CACHE READY in {time.time() - t0:.1f}s ({os.path.relpath(OUT_DIR)})! maxRhat={max_rhat_main:.4f}, minESS={min_ess_main:.0f} ===")
     print(f"  TestA Joint cov(pi/f1): {b0a_J_m['diff_cal']['pi_cov90_mean']*100:.1f}%/{b0a_J_m['diff_cal']['f_1don_cov90']*100:.1f}% (MCMC {b0a_J_m['mcmc_cal']['pi_cov90_mean']*100:.1f}%/{b0a_J_m['mcmc_cal']['f_1don_cov90']*100:.1f}%)")
     print(f"  TestB Naive R->J cov(pi): {b0b_nR_m['diff_cal']['pi_cov90_mean']*100:.1f}% -> {b0b_nJ_m['diff_cal']['pi_cov90_mean']*100:.1f}%, dCRPS={(b0b_nJ_m['diff_cal']['pi_crps_mean']-b0b_nR_m['diff_cal']['pi_crps_mean'])*1e3:+.2f}e-3")
     print(f"  TestB +Sd   R->J cov(pi): {b0b_cR_m['diff_cal']['pi_cov90_mean']*100:.1f}% -> {b0b_cJ_m['diff_cal']['pi_cov90_mean']*100:.1f}%, dCRPS={(b0b_cJ_m['diff_cal']['pi_crps_mean']-b0b_cR_m['diff_cal']['pi_crps_mean'])*1e3:+.2f}e-3, 4-fold CV={cv_cov_mean*100:.1f}%±{cv_cov_std*100:.1f}%")

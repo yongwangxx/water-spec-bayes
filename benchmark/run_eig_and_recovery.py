@@ -2,7 +2,7 @@
 """
 Unified Audited EIG + 40-Replicate Held-Out Disjoint Molecule Recovery on M_9
 at ONE consistent model-error scale tau = 0.015 (with [0.01, 0.04] whiskers for EIG)!
-Outputs `./`:
+Outputs `rerun_outputs/eig_c1_c2_unified.{json,npz}` (the shipped copies next to this script are not modified):
   - All 5 candidate follow-on measurements (HOD IR, THz |n_D-n_A|, THz P(n_D!=n_A), x_H=0.20 H2O/D2O, 2D-IR Cov(d1,d2))
   - Exact fixed-weak-subspace EIG (Modes A+B total, plus individual Mode A 1D EIG and Mode B 1D EIG for honest A/B badges!)
   - All 5 rows evaluated on 40 disjoint held-out `test_mol` replicates of Water A (f_1don = 22.6%) and Water B (f_1don = 31.4%)
@@ -18,7 +18,7 @@ from sklearn.covariance import LedoitWolf
 
 warnings.filterwarnings("ignore", category=RuntimeWarning)
 BENCH_DIR = os.path.dirname(os.path.abspath(__file__))
-OUT_DIR = os.path.dirname(os.path.abspath(__file__))
+OUT_DIR = os.path.join(BENCH_DIR, "rerun_outputs")
 sys.path.insert(0, BENCH_DIR)
 
 import b0_core.forward_operator as bf
@@ -54,7 +54,7 @@ def coupled_h2o_oscillators(E1, E2):
 def main():
     t0 = time.time()
     d = dict(np.load(os.path.join(BENCH_DIR, "oh_table.npz"), allow_pickle=True))
-    pc7 = dict(np.load(os.path.join(BENCH_DIR, "plot_cache.npz"), allow_pickle=True))
+    pc_shipped = dict(np.load(os.path.join(BENCH_DIR, "plot_cache.npz"), allow_pickle=True))
     mol = bm.assign_molecular_topology(d, d["frame_ids"])
     grid, G, dw = bf.make_spectral_grid()
     M = len(grid)
@@ -218,10 +218,11 @@ def main():
 
     # 40-replicate disjoint held-out recovery across ALL 5 rows at unified TAU_MAIN = 0.015!
     f1_vec = np.array([(n_don_tr[cls_tr == j] == 1).mean() for j in range(7)])
-    if float(f1_vec @ pc7["deg_pi1"]) < float(f1_vec @ pc7["deg_pi2"]):
-        pi_A, pi_B = pc7["deg_pi1"], pc7["deg_pi2"]
-    else:
-        pi_A, pi_B = pc7["deg_pi2"], pc7["deg_pi1"]
+    # Water A / Water B: the fixed 22.6% / 31.4% single-donor pair used for all shipped results
+    # (near-degenerate on M_9 under Sigma_delta). It was first found as the bare-noise dchi2 = 1 pair
+    # of the earlier 7-class basis. deg_pi1 / deg_pi2 in the same cache hold M_9's own bare-noise
+    # pair (25.8% / 31.4%), which is not the pair reported here.
+    pi_A, pi_B = pc_shipped["waterA_pi"], pc_shipped["waterB_pi"]
 
     N_REP = 40
     rng_t3 = np.random.default_rng(2027)
@@ -292,6 +293,7 @@ def main():
             rec_out[wkey][skey] = score_samples(resamp, skey)
 
     full = {"tau_main": TAU_MAIN, "eig": eig_out, "recovery": rec_out, "runtime_sec": float(time.time() - t0)}
+    os.makedirs(OUT_DIR, exist_ok=True)
     with open(os.path.join(OUT_DIR, "eig_c1_c2_unified.json"), "w") as f:
         json.dump(full, f, indent=2)
     np.savez_compressed(os.path.join(OUT_DIR, "eig_c1_c2_unified.npz"), **npz_arrays)

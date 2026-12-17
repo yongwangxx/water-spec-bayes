@@ -13,7 +13,7 @@ Step 3 (v5 — Nature/Science Production Layout on Fixed 7.01-in Canvas, Zero Ti
 """
 import json
 import os
-import shutil
+import sys
 import warnings
 import numpy as np
 import matplotlib
@@ -29,7 +29,6 @@ from scipy.stats import gaussian_kde
 warnings.filterwarnings("ignore", category=RuntimeWarning)
 
 BENCH_DIR = os.path.dirname(os.path.abspath(__file__))
-AUDIT_DIR = os.path.dirname(os.path.abspath(__file__))
 
 plt.rcParams.update({
     "font.family": "sans-serif",
@@ -128,7 +127,7 @@ def _draw_smooth_lcc_contour(
     ax.contour(GX, GY, Z_clean, levels=[lvl], colors=[color], linestyles=ls, linewidths=lw, zorder=zorder)
 
 
-def make_fig2(m9: dict, pc9: dict):
+def make_fig2(m9: dict, pc9: dict, out_dir: str):
     W, H = 7.01, 2.80
     fig = plt.figure(figsize=(W, H), facecolor="white")
 
@@ -301,13 +300,13 @@ def make_fig2(m9: dict, pc9: dict):
     ax_c.set_ylabel("Single-donor fraction (%)")
     header(fig, ax_c, "(c)", 4.82, "Flow matches MCMC on blind ridge")
 
-    fig.savefig(os.path.join(BENCH_DIR, "fig2_b0_benchmark.png"), dpi=300, facecolor="white", bbox_inches=None)
-    fig.savefig(os.path.join(BENCH_DIR, "fig2_b0_benchmark.pdf"), facecolor="white", bbox_inches=None)
+    fig.savefig(os.path.join(out_dir, "fig2_b0_benchmark.png"), dpi=300, facecolor="white", bbox_inches=None)
+    fig.savefig(os.path.join(out_dir, "fig2_b0_benchmark.pdf"), facecolor="white", bbox_inches=None)
     plt.close(fig)
     print("Saved fixed-canvas Fig. 2 (`fig2_b0_benchmark.{png,pdf}`)")
 
 
-def make_figB(m9: dict, pc9: dict, eig_u: dict):
+def make_figB(m9: dict, pc9: dict, eig_u: dict, out_dir: str):
     W, H = 7.01, 4.56
     fig = plt.figure(figsize=(W, H), facecolor="white")
 
@@ -570,30 +569,28 @@ def make_figB(m9: dict, pc9: dict, eig_u: dict):
     ax_c2.set_ylim(-0.55, 5.28)
     ax_c2.set_xlabel("Inferred single-donor fraction (%)")
 
-    fig.savefig(os.path.join(BENCH_DIR, "figB_calibration_shift.png"), dpi=300, facecolor="white", bbox_inches=None)
-    fig.savefig(os.path.join(BENCH_DIR, "figB_calibration_shift.pdf"), facecolor="white", bbox_inches=None)
+    fig.savefig(os.path.join(out_dir, "figB_calibration_shift.png"), dpi=300, facecolor="white", bbox_inches=None)
+    fig.savefig(os.path.join(out_dir, "figB_calibration_shift.pdf"), facecolor="white", bbox_inches=None)
     plt.close(fig)
     print("Saved fixed-canvas 2-row Fig. 3 (`figB_calibration_shift.{png,pdf}`)")
 
 
 def main():
-    m9_path = os.path.join(AUDIT_DIR, "m9_metrics.json")
-    pc9_path = os.path.join(AUDIT_DIR, "m9_plot_cache.npz")
-    eig_path = os.path.join(AUDIT_DIR, "eig_c1_c2_unified.json")
+    # Reads metrics.json, plot_cache.npz and eig_c1_c2_unified.json from one directory (never modified)
+    # and writes the figures into that directory. Default: the shipped caches next to this script.
+    # Pass the rerun_outputs/ directory (filled by run_eig_and_recovery.py and run_m9_benchmark.py)
+    # to draw re-run results instead.
+    cache_dir = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else BENCH_DIR
+    print(f"Drawing Figs. 2-3 from caches in {os.path.relpath(cache_dir)}")
 
-    if os.path.exists(m9_path):
-        shutil.copy(m9_path, os.path.join(BENCH_DIR, "metrics.json"))
-        shutil.copy(pc9_path, os.path.join(BENCH_DIR, "plot_cache.npz"))
-        shutil.copy(eig_path, os.path.join(BENCH_DIR, "eig_c1_c2_unified.json"))
-
-    with open(os.path.join(BENCH_DIR, "metrics.json")) as f:
+    with open(os.path.join(cache_dir, "metrics.json")) as f:
         m9 = json.load(f)
-    pc9 = dict(np.load(os.path.join(BENCH_DIR, "plot_cache.npz"), allow_pickle=True))
-    with open(os.path.join(BENCH_DIR, "eig_c1_c2_unified.json")) as f:
+    pc9 = dict(np.load(os.path.join(cache_dir, "plot_cache.npz"), allow_pickle=True))
+    with open(os.path.join(cache_dir, "eig_c1_c2_unified.json")) as f:
         eig_u = json.load(f)
 
-    make_fig2(m9, pc9)
-    make_figB(m9, pc9, eig_u)
+    make_fig2(m9, pc9, cache_dir)
+    make_figB(m9, pc9, eig_u, cache_dir)
 
 
 if __name__ == "__main__":

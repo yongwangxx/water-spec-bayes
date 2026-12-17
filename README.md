@@ -27,17 +27,22 @@ python3 benchmark/make_figures.py
 python3 cluster3d/make_fig_3d.py
 
 # 3. Re-run unified fixed-weak-subspace EIG & 40-replicate disjoint Water A vs Water B recovery (~45s):
+#    writes benchmark/rerun_outputs/eig_c1_c2_unified.{json,npz}; the shipped files are not modified
 python3 benchmark/run_eig_and_recovery.py
 
 # 4. Full end-to-end re-training & converged MCMC benchmark across Tests A-C + 4-fold CV (~17 min on multi-core CPU):
+#    writes benchmark/rerun_outputs/{metrics.json,plot_cache.npz}; the shipped caches are not modified
 python3 benchmark/run_m9_benchmark.py
+
+# Optional, after steps 3-4: redraw the Layer-1 figures from the re-run outputs (saved in benchmark/rerun_outputs/):
+python3 benchmark/make_figures.py benchmark/rerun_outputs
 ```
 
 ## Key Benchmark Summary (9-Sub-Motif Basis `M_9`)
 
 | Benchmark Tier | Method | 90% Coverage (`pi` / `f_1-don`) | CRPS (`pi` / `f_1-don`) | Key Diagnostic |
 |---|---|---|---|---|
-| **Test A** (Matched basis, R+IR) | Flow (Exact MCMC) | `88.3% / 85.0%` (`89.1% / 85.5%`) | `0.0151 / 0.0337` | `sW2 = 0.0036` (split-chain floor `0.0032`); `dLPS = +1.19 nats` |
+| **Test A** (Matched basis, R+IR) | Flow (Exact MCMC) | `88.3% / 85.0%` (`89.2% / 86.5%`) | `0.0151 / 0.0337` | `sW2 = 0.0036` (split-chain floor `0.0029`); `dLPS = +1.19 nats` |
 | **Test B Naive** (`sigma^2 I`, R -> R+IR) | Flow | `78.8% -> 70.6%` (`81.5% -> 76.0%`) | `0.0200 -> 0.0229` (`+14%` worse) | Overconfident multimodal degradation (`dLPS = -3.15 nats`) |
 | **Test B + `Sigma_delta`** (Main, R -> R+IR) | Flow | `86.9% -> 86.4%` (`83.5% -> 84.0%`) | `0.0190 -> 0.0186` (`-2%`, safe) | `chi^2 = 0.953`, `sW2 = 0.0043` (floor `0.0037`), 4-fold CV `87.7% ± 1.7%` |
 | **Test B Baselines** (R+IR, `+Sigma_delta`) | MaxEnt+Laplace | `36.9% / 44.0%` | `0.0305 / 0.0421` | Severe under-coverage along Modes A & B (`chi^2 = 1.28`) |
