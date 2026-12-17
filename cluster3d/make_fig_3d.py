@@ -2,7 +2,7 @@
 """
 03_make_figC.py:
 Generate publication-grade Figure 4 (`figC_3d_equivariant.png` & `.pdf`) for
-Prof. Yong Wang's Water Vibrational Spectroscopy Generative Bayesian Benchmark
+Prof. Yong Wang's Water Vibrational Spectroscopy 3D Equivariant Solvation-Shell Benchmark
 
 Designed directly at 17.8 cm (7.01 in) print width with embedded Type-42 fonts,
 inward ticks, zero gridlines, zero floating metric boxes, zero panel titles,
@@ -94,9 +94,9 @@ def _draw_pov_shell(ax, shell_name: str, pov_meta: dict, meta: dict, sub_tag: st
     bbox = ax.get_position()
     ax_phys_aspect = (bbox.width * fig_w) / (bbox.height * fig_h)
 
-    # Fit image ~1.25x larger inside [0.005, 0.995] x [0.095, 0.935] with exact 1:1 pixel aspect
-    avail_x = 0.99
-    avail_y = 0.84
+    # Fit image cleanly inside panel with full clearance below (d1) DDAA-don title!
+    avail_x = 0.96 if shell_name == "DDAA" else 0.99
+    avail_y = 0.78 if shell_name == "DDAA" else 0.84
     if (avail_x * ax_phys_aspect) / avail_y >= img_aspect:
         dy = avail_y
         dx = dy * img_aspect / ax_phys_aspect
@@ -106,7 +106,7 @@ def _draw_pov_shell(ax, shell_name: str, pov_meta: dict, meta: dict, sub_tag: st
 
     x0 = 0.5 - 0.5 * dx
     x1 = 0.5 + 0.5 * dx
-    y_center = 0.525 if shell_name == "DDAA" else 0.515
+    y_center = 0.485 if shell_name == "DDAA" else 0.515
     y0 = y_center - 0.5 * dy
     y1 = y_center + 0.5 * dy
     ax.imshow(img, extent=[x0, x1, y0, y1], aspect="auto", interpolation="lanczos", zorder=1)
@@ -293,7 +293,7 @@ def make_figC():
 
     ax_b.text(
         0.04, 0.96,
-        "Slightly under-tetrahedral\n(multi-shell fix: M1\u2013M6)",
+        "Under-tetrahedral bias\n(multi-shell fix: M1\u2013M6)",
         transform=ax_b.transAxes, ha="left", va="top", fontsize=6.2, color=C_BLK, linespacing=1.22,
     )
     ax_b.legend(loc="upper left", bbox_to_anchor=(0.01, 0.77), frameon=False,
@@ -331,7 +331,7 @@ def make_figC():
     ax_c.text(
         0.97, 0.96,
         f"Gap to MD: {tvd:.2f} (M6 target \u2264 0.05)\n"
-        + "Slice: 3410\u20133485 " + r"$\mathrm{cm}^{-1}$",
+        + "Slice: 3421\u20133532 " + r"$\mathrm{cm}^{-1}$",
         transform=ax_c.transAxes, ha="right", va="top", fontsize=6.0, color=C_BLK, linespacing=1.24,
     )
     ax_c.legend(loc="upper right", bbox_to_anchor=(0.98, 0.77), frameon=False,

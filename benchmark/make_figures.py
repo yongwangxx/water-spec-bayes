@@ -161,10 +161,12 @@ def make_fig2(m9: dict, pc9: dict):
     thr = 1.0 / np.sqrt(M)
     ax_res.axhspan(-thr, thr, color=C_BAND, alpha=0.95)
     ax_res.axhline(0.0, color=C_GRAY2, ls=":", lw=0.65)
-    ax_res.plot(grid, resid_cal, color=C_BLK, lw=0.95)
-    ax_res.plot(grid, resid_cal_I, color=C_PURP, lw=0.82, ls=":", alpha=0.88)
-    ax_res.text(3015, 0.14, rf"$\pm{thr:.2f}\sigma_{{\mathrm{{cal}}}}$", fontsize=5.7, color="#444444", ha="left", va="bottom")
-    ax_res.set_ylim(-0.48, 0.36)
+    ax_res.plot(grid, resid_cal, color="#222222", lw=0.95, label="R")
+    ax_res.plot(grid, resid_cal_I, color=C_BLUE, lw=0.90, ls=":", label="IR")
+    ax_res.text(3012, 0.14, rf"$\pm{thr:.2f}\sigma_{{\mathrm{{cal}}}}$ RMS", fontsize=5.5, color="#444444", ha="left", va="bottom")
+    ax_res.text(3672, 0.23, "R", fontsize=5.7, fontweight="semibold", color="#222222", ha="left")
+    ax_res.text(3545, 0.02, "IR", fontsize=5.7, fontweight="semibold", color=C_BLUE, ha="center")
+    ax_res.set_ylim(-0.48, 0.39)
     ax_res.set_yticks([-0.3, 0.0, 0.3])
     ax_res.set_xticks([3000, 3200, 3400, 3600, 3800])
     ax_res.set_ylabel(r"$\Delta S/\sigma_{\mathrm{cal}}$", fontsize=6.7)
@@ -184,14 +186,17 @@ def make_fig2(m9: dict, pc9: dict):
     ax_b.axhline(1.0, color=C_GRAY2, ls="--", lw=0.75)
     ax_b.text(0.72, 1.03, "1 = spectrum teaches nothing", fontsize=5.85, color="#444444", ha="left", va="bottom")
 
-    ax_b.plot(modes - 0.07, rho_mJ, "o-", color=C_BLK, mfc="white", mew=1.0, ms=4.3, lw=1.0, label="Exact MCMC (R+IR)", zorder=4)
-    ax_b.plot(modes + 0.07, rho_dJ, "s-", color=C_BLUE, ms=4.0, lw=1.15, label="Generative flow (R+IR)", zorder=5)
-    ax_b.plot(modes, rho_dR, "^:", color=C_BLUE, mfc="white", mew=0.9, ms=3.7, lw=0.85, alpha=0.80, label="Generative flow (R only)", zorder=3)
+    dx_mJ = np.array([-0.05, -0.05, -0.05, -0.05, -0.15, -0.15])
+    dx_dJ = np.array([+0.05, +0.05, +0.05, +0.05, +0.15, +0.15])
+    dx_dR = np.array([0.0, 0.0, 0.0, 0.0, +0.05, +0.05])
+    ax_b.plot(modes + dx_mJ, rho_mJ, "o-", color=C_BLK, mfc="white", mew=1.0, ms=4.2, lw=1.0, label="Exact MCMC (R+IR)", zorder=4)
+    ax_b.plot(modes + dx_dJ, rho_dJ, "s-", color=C_BLUE, ms=3.9, lw=1.15, label="Generative flow (R+IR)", zorder=5)
+    ax_b.plot(modes + dx_dR, rho_dR, "^:", color=C_BLUE, mfc="white", mew=0.9, ms=3.6, lw=0.85, alpha=0.80, label="Generative flow (R only)", zorder=3)
     ax_b.plot(modes, rho_meL, "D-.", color=C_GRAY1, mfc=C_GRAY3, mew=0.7, ms=3.8, lw=0.85, label="MaxEnt (+Laplace)", zorder=2)
-    ax_b.plot(modes[4:], rho_vis4[4:], "s", color="#333333", mfc="white", mew=1.1, ms=4.7, zorder=6)
+    ax_b.plot(modes[4:] - 0.05, rho_vis4[4:], "s", color="#333333", mfc="white", mew=1.1, ms=4.5, zorder=6)
 
     ax_b.annotate(
-        "Boundary-only\ncontrol", xy=(5.0, float(rho_vis4[4])), xytext=(3.12, 0.84),
+        "Boundary-only\ncontrol", xy=(4.95, float(rho_vis4[4])), xytext=(3.10, 0.84),
         fontsize=5.85, color="#333333", ha="center", va="center", linespacing=1.08,
         arrowprops=dict(arrowstyle="-|>", color="#444444", lw=0.65, mutation_scale=5.5, shrinkB=3.0),
     )
@@ -252,8 +257,8 @@ def make_fig2(m9: dict, pc9: dict):
         arrowprops=dict(arrowstyle="-|>", color=C_BLK, lw=0.7, mutation_scale=5.5, shrinkB=3.0),
     )
     ax_c.annotate(
-        "MaxEnt\n(1 point)", xy=(x_me, y_me), xytext=(3.55, 25.0),
-        fontsize=5.9, color=C_GRAY1, ha="left", va="center", linespacing=1.05,
+        "MaxEnt\n(1 point)", xy=(x_me, y_me), xytext=(3.60, 17.5),
+        fontsize=5.85, color=C_GRAY1, ha="left", va="center", linespacing=1.05,
         arrowprops=dict(arrowstyle="-", color=C_GRAY1, lw=0.65, shrinkB=2.5),
     )
 
@@ -267,9 +272,9 @@ def make_fig2(m9: dict, pc9: dict):
         frameon=False, fontsize=5.95, handlelength=1.15, columnspacing=0.65, handletextpad=0.28, labelspacing=0.18
     )
 
-    ax_c.set_xlim(2.76, 3.94)
+    ax_c.set_xlim(2.74, 3.98)
     ax_c.set_xticks([2.9, 3.2, 3.5, 3.8])
-    ax_c.set_ylim(6.0, 48.0)
+    ax_c.set_ylim(2.5, 51.5)
     ax_c.set_yticks([10, 20, 30, 40])
     ax_c.set_xlabel(r"Mean H-bonds / molecule $\langle n_{\mathrm{HB}}\rangle$")
     ax_c.set_ylabel("Single-donor molecules (%)")
@@ -318,7 +323,7 @@ def make_figB(m9: dict, pc9: dict, eig_u: dict):
 
     ax_a.axhspan(85.0, 92.0, color="#E4F1EE", alpha=0.88, zorder=0)
     ax_a.axhline(90.0, color=C_GRAY1, ls="--", lw=0.80, zorder=1)
-    ax_a.text(-0.34, 93.0, "Target 90% (gate: 85\u201392%)", fontsize=5.7, color="#2D5A4C", ha="left", va="bottom")
+    ax_a.text(-0.48, 93.0, "Target 90% (gate: 85\u201392%)", fontsize=5.7, color="#2D5A4C", ha="left", va="bottom")
 
     xs = np.array([0.0, 1.0])
     ax_a.errorbar(
@@ -332,29 +337,29 @@ def make_figB(m9: dict, pc9: dict, eig_u: dict):
         fmt="s-", color=C_BLUE, lw=1.60, ms=4.4, capsize=2.3, elinewidth=0.85, zorder=5
     )
 
-    # Clean endpoint callouts inside generous [-0.46, 1.48] bounds
-    ax_a.text(-0.08, nR[0] - 0.6, f"{nR[0]:.1f}%", fontsize=6.0, fontweight="bold", color=C_VERM, ha="right", va="center")
-    ax_a.text(1.07, nJ[0] - 0.4, f"{nJ[0]:.1f}%", fontsize=6.0, fontweight="bold", color=C_VERM, ha="left", va="center")
-    ax_a.text(-0.08, cR[0] + 0.3, f"{cR[0]:.1f}%", fontsize=6.0, fontweight="bold", color=C_BLUE, ha="right", va="center")
-    ax_a.text(1.07, cJ[0] + 0.3, f"{cJ[0]:.1f}%", fontsize=6.0, fontweight="bold", color=C_BLUE, ha="left", va="center")
+    # Clean endpoint callouts: blue placed cleanly outside squares inside wide [-0.52, 1.52] bounds!
+    ax_a.text(-0.10, cR[0] + 0.1, f"{cR[0]:.1f}%", fontsize=5.85, fontweight="bold", color=C_BLUE, ha="right", va="center")
+    ax_a.text(1.13, cJ[0] + 0.1, f"{cJ[0]:.1f}%", fontsize=5.85, fontweight="bold", color=C_BLUE, ha="left", va="center")
+    ax_a.text(-0.02, nR[1] - 0.8, f"{nR[0]:.1f}%", fontsize=5.85, fontweight="bold", color=C_VERM, ha="center", va="top")
+    ax_a.text(0.98, nJ[1] - 0.8, f"{nJ[0]:.1f}%", fontsize=5.85, fontweight="bold", color=C_VERM, ha="center", va="top")
 
     # Place curve labels cleanly clear of all error bars!
     ax_a.text(
-        0.58, 82.8,
+        0.52, 84.0,
         f"+ Discrepancy $\\Sigma_\\delta$\n(error {pct_c:+.0f}%, safe)",
-        fontsize=5.75, color=C_BLUE, fontweight="semibold", ha="center", va="top", linespacing=1.08
+        fontsize=5.7, color=C_BLUE, fontweight="semibold", ha="center", va="top", linespacing=1.08
     )
     ax_a.text(
-        0.46, 63.2,
+        0.40, 62.6,
         f"Standard (naive)\n(error {pct_n:+.0f}%, worse)",
-        fontsize=5.75, color=C_VERM, fontweight="semibold", ha="center", va="bottom", linespacing=1.08
+        fontsize=5.7, color=C_VERM, fontweight="semibold", ha="center", va="bottom", linespacing=1.08
     )
 
-    ax_a.set_xlim(-0.48, 1.48)
-    ax_a.set_ylim(61.5, 97.5)
+    ax_a.set_xlim(-0.54, 1.54)
+    ax_a.set_ylim(61.5, 98.0)
     ax_a.set_xticks([0.0, 1.0])
     ax_a.set_xticklabels(["Raman\nonly", "Raman\n+ IR"], fontsize=6.6)
-    ax_a.set_yticks([65, 75, 85, 90, 95])
+    ax_a.set_yticks([65, 70, 75, 80, 85, 90, 95])
     ax_a.set_ylabel("Truth inside 90% interval (%)")
 
     # ==================================================================
@@ -367,7 +372,7 @@ def make_figB(m9: dict, pc9: dict, eig_u: dict):
     sh = m9["env_shift_stress_test"]
     n_sh = sh["n_cases"]
     stages = [
-        ("Clean,\nbulk", "pure_env_shift", True),
+        ("Bulk basis,\nno drift", "pure_env_shift", True),
         ("Drift,\nraw", "env_plus_nuisance_no_O_phi", True),
         ("+ instr.\nmodel", "env_plus_nuisance_joint_O_phi", False),
         ("+ instr.\n+ $\\Sigma_\\delta$", "env_plus_nuisance_joint_O_phi_plus_Sigma_delta", False),
@@ -385,7 +390,6 @@ def make_figB(m9: dict, pc9: dict, eig_u: dict):
         f1_cov.append(pf)
         chi2s.append(dd["spec"]["posterior_predictive_chi2"] if has_sp else dd["diag"]["posterior_predictive_chi2"])
 
-    # Top strip: Does the spectrum fit? (mathtext \checkmark / \times -> ZERO missing font glyphs!)
     ax_chip.axis("off")
     ax_chip.set_xlim(-0.56, 3.68)
     ax_chip.set_ylim(0.0, 1.0)
@@ -406,11 +410,11 @@ def make_figB(m9: dict, pc9: dict, eig_u: dict):
     ax_bar.axhline(90.0, color=C_GRAY1, ls="--", lw=0.80, zorder=1)
     ax_bar.text(-0.50, 92.2, "Target 90%", fontsize=5.65, color="#333333", ha="left", va="bottom")
 
-    bar_cols = [C_VERM if v < 10 else (C_GRAY2 if i == 2 else C_BLUE) for i, v in enumerate(nhb_cov)]
+    # Unified C_BLUE for ALL H-bond count bars & 0% labels (zero confusion with vermilion gap bracket!)
     for i in range(4):
         if nhb_cov[i] > 0:
             ax_bar.bar(
-                [xb[i]], [nhb_cov[i]], width=0.50, color=bar_cols[i], alpha=0.88,
+                [xb[i]], [nhb_cov[i]], width=0.50, color=C_BLUE, alpha=0.88,
                 edgecolor=C_BLK, lw=0.55, zorder=3
             )
             ax_bar.errorbar(
@@ -418,19 +422,19 @@ def make_figB(m9: dict, pc9: dict, eig_u: dict):
                 fmt="none", ecolor=C_BLK, elinewidth=0.75, capsize=2.0, zorder=4
             )
         else:
-            ax_bar.errorbar([xb[i]], [0.0], yerr=[[0.0], [nhb_hi[i]]], fmt="none", ecolor=C_VERM, elinewidth=0.8, capsize=1.8, zorder=4)
+            ax_bar.errorbar([xb[i]], [0.0], yerr=[[0.0], [nhb_hi[i]]], fmt="none", ecolor=C_BLUE, elinewidth=0.85, capsize=1.8, zorder=4)
             y_zero_lbl = 8.5 if f1_cov[i] < 10 else 5.5
-            ax_bar.text(xb[i], y_zero_lbl, "0%", ha="center", va="bottom", fontsize=5.85, fontweight="bold", color=C_VERM)
+            ax_bar.text(xb[i], y_zero_lbl, "0%", ha="center", va="bottom", fontsize=5.85, fontweight="bold", color=C_BLUE)
 
     ax_bar.plot(xb, f1_cov, "D:", color=C_PURP, mfc="white", mew=1.0, ms=3.7, lw=0.8, zorder=5, label="1-donor %")
     ax_bar.bar([0], [0], width=0.50, color=C_BLUE, alpha=0.88, edgecolor=C_BLK, lw=0.55, label="H-bond count")
 
-    # Funding-ask gap bracket on Stage 4 (placed cleanly in open space [64%, 90%] above Stage 3's 63% cap!)
+    # Gap bracket cleanly above Stage 4 bar & well clear of Stage 4's 73% upper whisker cap!
     top4 = nhb_cov[3]
-    bx_br = 3.38
-    ax_bar.plot([3.26, bx_br, bx_br, 3.26], [top4, top4, 90.0, 90.0], color=C_VERM, lw=0.95, zorder=5)
+    bx_br = 3.42
+    ax_bar.plot([3.30, bx_br, bx_br, 3.30], [top4, top4, 90.0, 90.0], color=C_VERM, lw=0.95, zorder=5)
     ax_bar.text(
-        3.20, 78.5,
+        2.92, 81.8,
         "Gap to close\n(M13\u2013M18)",
         fontsize=5.45, fontweight="semibold", color=C_VERM, ha="right", va="center", linespacing=1.04
     )
@@ -449,7 +453,7 @@ def make_figB(m9: dict, pc9: dict, eig_u: dict):
     # ==================================================================
     # Panel (c): Twin Aligned 5-Row Follow-On Design (slot 3, with slot 2 gutter!)
     # ==================================================================
-    gs_c = GridSpecFromSubplotSpec(1, 2, subplot_spec=outer[3], width_ratios=[1.00, 1.15], wspace=0.11)
+    gs_c = GridSpecFromSubplotSpec(1, 2, subplot_spec=outer[3], width_ratios=[1.00, 1.15], wspace=0.18)
     ax_c1 = fig.add_subplot(gs_c[0])
     ax_c2 = fig.add_subplot(gs_c[1], sharey=ax_c1)
 
@@ -486,17 +490,17 @@ def make_figB(m9: dict, pc9: dict, eig_u: dict):
             tx_x = disp_v + 0.05
 
         if val < 0.02:
-            ax_c1.text(tx_x, yi, "\u22480 (0.005b)", va="center", ha="left", fontsize=5.65, color="#444444")
+            ax_c1.text(tx_x + 0.02, yi, "\u2248 0 bits", va="center", ha="left", fontsize=5.65, color="#444444")
         else:
             b_str = f" [{badge}]" if badge else ""
             ax_c1.text(tx_x, yi, f"{val:.2f}{b_str}", va="center", ha="left", fontsize=5.65, fontweight="semibold" if val > 0.4 else "normal", color="#222222")
 
     ax_c1.set_yticks(y_pos)
     ax_c1.set_yticklabels([r[0] for r in rows], fontsize=6.0)
-    ax_c1.set_xlim(0.0, 2.48)
+    ax_c1.set_xlim(0.0, 2.52)
     ax_c1.set_xticks([0.0, 0.5, 1.0, 1.5])
-    ax_c1.set_ylim(-0.58, 4.76)
-    ax_c1.set_xlabel("Info on hidden modes (bits)")
+    ax_c1.set_ylim(-0.58, 4.78)
+    ax_c1.set_xlabel("Hidden-mode info (bits)")
 
     h_leg = [
         Patch(facecolor="#3B8EC2", edgecolor=C_BLK, lw=0.55, label="Simulated"),
@@ -510,8 +514,8 @@ def make_figB(m9: dict, pc9: dict, eig_u: dict):
     tA, tB = 22.6, 31.4
     ax_c2.axvline(tA, color=C_BLK, ls="--", lw=0.85, zorder=1)
     ax_c2.axvline(tB, color=C_PURP, ls="--", lw=0.85, zorder=1)
-    ax_c2.text(tA - 0.35, 4.56, "True A", fontsize=5.5, fontweight="bold", color=C_BLK, ha="right", va="bottom")
-    ax_c2.text(tB + 0.35, 4.56, "True B", fontsize=5.5, fontweight="bold", color=C_PURP, ha="left", va="bottom")
+    ax_c2.text(tA - 0.75, 4.56, "True A", fontsize=5.5, fontweight="bold", color=C_BLK, ha="right", va="bottom")
+    ax_c2.text(tB + 0.75, 4.56, "True B", fontsize=5.5, fontweight="bold", color=C_PURP, ha="left", va="bottom")
 
     verdicts = ["blind", "B-blind", "weak", "partial", "resolved"]
     for yi, (_, _, _, rkey, _, _, _), verd in zip(y_pos, rows, verdicts):
@@ -536,10 +540,10 @@ def make_figB(m9: dict, pc9: dict, eig_u: dict):
     )
 
     ax_c2.tick_params(labelleft=False)
-    ax_c2.set_xlim(12.5, 43.2)
+    ax_c2.set_xlim(12.0, 44.8)
     ax_c2.set_xticks([15, 22.6, 31.4, 38])
     ax_c2.set_xticklabels(["15", "22.6", "31.4", "38"], fontsize=6.1)
-    ax_c2.set_xlabel("Inferred single-donor %")
+    ax_c2.set_xlabel("Single-donor %")
 
     bb_a = ax_a.get_position()
     bb_b = ax_chip.get_position()
@@ -564,7 +568,6 @@ def main():
     m9_path = os.path.join(BENCH_DIR, "metrics.json")
     pc9_path = os.path.join(BENCH_DIR, "plot_cache.npz")
     eig_path = os.path.join(BENCH_DIR, "eig_c1_c2_unified.json")
-
     with open(m9_path) as f:
         m9 = json.load(f)
     pc9 = dict(np.load(pc9_path, allow_pickle=True))
